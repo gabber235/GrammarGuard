@@ -153,7 +153,10 @@ enum AppCommand {
     CommandGroup.rewrite,
     "Ask the assistant",
     keys: [primaryModifier, "?"],
+    // By the character as well as the key, like All keys below.
     activators: [
+      CharacterActivator("?", meta: true),
+      CharacterActivator("?", control: true),
       SingleActivator(LogicalKeyboardKey.slash, shift: true, meta: true),
       SingleActivator(LogicalKeyboardKey.slash, shift: true, control: true),
     ],
@@ -214,7 +217,11 @@ enum AppCommand {
     "All keys",
     short: "all keys",
     keys: ["?"],
-    activators: [SingleActivator(LogicalKeyboardKey.slash, shift: true)],
+    // Linux names Shift+/ by what it types, `question`, so a key binding
+    // alone never fires there; nor where ? sits on another key (AZERTY,
+    // QWERTZ). The character works everywhere it reaches Flutter; the key
+    // stays for platforms that drop the character while Cmd or Ctrl is held.
+    activators: [CharacterActivator("?"), SingleActivator(LogicalKeyboardKey.slash, shift: true)],
   ),
   clipboard(
     CommandGroup.window,
