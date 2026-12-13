@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.1](https://github.com/gabber235/GrammarGuard/compare/v1.4.0...v1.4.1) (2026-12-13)
+
+
+### Bug fixes
+
+* **ci:** install Flutter on Windows from its release tag ([#40](https://github.com/gabber235/GrammarGuard/issues/40)) ([8f68552](https://github.com/gabber235/GrammarGuard/commit/8f68552c6277d4e05f0042738b75497cf305343b))
+* **keys:** ? and Ctrl+? did nothing on Linux ([e944052](https://github.com/gabber235/GrammarGuard/commit/e944052949b3c2bf8c4a489894f7d04dd26fb33a))
+* **linux:** read the clipboard from the tray on Wayland ([adf23fb](https://github.com/gabber235/GrammarGuard/commit/adf23fb305faa2a0c3d867564d84896a110cf59d))
+
 ## [1.4.0](https://github.com/gabber235/GrammarGuard/compare/v1.3.0...v1.4.0) (2026-11-10)
 
 
