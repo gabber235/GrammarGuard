@@ -3,15 +3,27 @@ description: The Flutter release pubspec.yaml pins, for Windows where devenv can
 runs:
   using: composite
   steps:
-    # flutter-action reads flutter-version-file with yq, which it installs
-    # from Chocolatey on Windows; a Chocolatey outage then fails the build.
-    # The same line devenv.nix reads, without yq.
+    # The same line devenv.nix reads.
     - name: Read the pinned Flutter version
       id: pin
       shell: bash
       run: |
         echo "version=$(sed -nE 's/^  flutter: "?([^" ]+)"?.*/\1/p' pubspec.yaml)" >> "$GITHUB_OUTPUT"
 
-    - uses: subosito/flutter-action@v2
-      with:
-        flutter-version: ${{ steps.pin.outputs.version }}
+    # Flutter's documented install: its repository at the release tag. The
+    # first flutter command fetches the Dart SDK with PowerShell, so this
+    # needs neither unzip (gone from Git for Windows since 2.56.1.2) nor
+    # Chocolatey.
+    - name: Install Flutter
+      shell: bash
+      env:
+        VERSION: ${{ steps.pin.outputs.version }}
+      run: |
+        : "${VERSION:?pubspec.yaml needs an exact Flutter version under environment}"
+        git clone --quiet --depth 1 --branch "$VERSION" \
+          https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+        echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+    - name: Show the Flutter version
+      shell: bash
+      run: flutter --version
