@@ -80,7 +80,8 @@ abstract interface class TextBridge {
   /// in front. Falls back to the clipboard when nothing is selected.
   Future<Captured> capture();
 
-  /// The user's explicit "use the clipboard" command inside the window.
+  /// The user's explicit "use the clipboard" command: Ctrl or Cmd+V in the
+  /// window, or the tray, where another app may still have focus.
   Future<Captured> captureClipboard();
 
   /// Delivers [text] as [mode] asks. [html] is the rich form for
