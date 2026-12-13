@@ -4,7 +4,8 @@ import "package:flutter/services.dart";
 import "package:grammar_guard/platform/ports.dart";
 
 /// Talks to the runner code on each OS over one method channel:
-/// frontmostApp, copySelection, pasteInto, and on Linux waylandSelection.
+/// frontmostApp, copySelection, pasteInto, and on Linux waylandSelection and
+/// clipboard.
 class NativeTextBridge implements TextBridge {
   const NativeTextBridge(this._channel);
 
@@ -76,7 +77,11 @@ class NativeTextBridge implements TextBridge {
   }
 
   Future<Captured> _clipboard(SourceApp? source) async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    return Captured(text: data?.text ?? "", via: CaptureMethod.clipboard, source: source);
+    // Flutter's clipboard on Wayland reads nothing while the window lacks
+    // focus, as from the tray. The runner reads it without; null on X11 and
+    // where the compositor cannot.
+    final native = Platform.isLinux ? await _channel.invokeMethod<String>("clipboard") : null;
+    final text = native ?? (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? "";
+    return Captured(text: text, via: CaptureMethod.clipboard, source: source);
   }
 }

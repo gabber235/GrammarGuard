@@ -236,6 +236,25 @@ void read_selection_when_focused(GtkWindow* window, FlMethodCall* call) {
   gtk_window_present(window);
 }
 
+void on_clipboard_text(GObject*, GAsyncResult* result, gpointer user_data) {
+  auto* call = static_cast<FlMethodCall*>(user_data);
+  g_autofree gchar* text = static_cast<gchar*>(g_task_propagate_pointer(G_TASK(result), nullptr));
+  // The bytes are whatever the owning app sent; GTK converts, so Dart reads
+  // through GTK when they are not UTF-8.
+  bool usable = text && g_utf8_validate(text, -1, nullptr);
+  g_autoptr(FlValue) value = usable ? fl_value_new_string(text) : fl_value_new_null();
+  fl_method_call_respond_success(call, value, nullptr);
+  g_object_unref(call);
+}
+
+// GTK reads the Wayland clipboard only while the window has keyboard focus,
+// so the tray's "Rewrite clipboard" read nothing. Data-control needs no
+// focus; null where the compositor lacks it (GNOME), and Dart uses GTK.
+void read_wayland_clipboard(FlMethodCall* call) {
+  g_autoptr(GTask) task = g_task_new(nullptr, nullptr, on_clipboard_text, g_object_ref(call));
+  g_task_run_in_thread(task, read_clipboard);
+}
+
 void read_with_data_control(GTask* task, gpointer, gpointer, GCancellable*) {
   g_task_return_pointer(task, wayland_read_selection(true), g_free);
 }
@@ -294,6 +313,10 @@ static void handle(FlMethodChannel*, FlMethodCall* call, gpointer user_data) {
       paste_wayland(call);
       return;
     }
+    if (g_strcmp0(method, "clipboard") == 0) {
+      read_wayland_clipboard(call);
+      return;
+    }
     fl_method_call_respond_success(call, nullptr, nullptr);
     return;
   }
@@ -329,8 +352,9 @@ static void handle(FlMethodChannel*, FlMethodCall* call, gpointer user_data) {
     return;
   }
 
-  if (g_strcmp0(method, "waylandSelection") == 0) {
-    // X11 reads the selection through copySelection, before taking focus.
+  if (g_strcmp0(method, "waylandSelection") == 0 || g_strcmp0(method, "clipboard") == 0) {
+    // X11 reads the selection through copySelection, before taking focus,
+    // and GTK reads its clipboard without focus.
     fl_method_call_respond_success(call, nullptr, nullptr);
     return;
   }

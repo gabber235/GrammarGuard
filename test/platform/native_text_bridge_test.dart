@@ -7,11 +7,13 @@ const _channel = MethodChannel("grammar_guard/text_bridge");
 const _allow = "Allow GrammarGuard in System Settings, Privacy and Security, Accessibility.";
 
 /// Answers the runner's methods; [handle] decides copySelection and pasteInto.
-void _runner(Object? Function(MethodCall call) handle) {
+/// The Linux runner's own clipboard read answers [nativeClipboard].
+void _runner(Object? Function(MethodCall call) handle, {String? nativeClipboard}) {
   var clipboard = "from the clipboard";
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
     ..setMockMethodCallHandler(_channel, (call) async {
       if (call.method == "frontmostApp") return {"id": "com.example.notes", "name": "Notes", "pid": 42};
+      if (call.method == "clipboard") return nativeClipboard;
       return handle(call);
     })
     ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -36,6 +38,21 @@ void main() {
     expect(captured.via, CaptureMethod.clipboard);
     expect(captured.text, "from the clipboard");
     expect(await bridge.deliver("Fixed", captured, mode: DeliveryMode.paste), const Delivery.copied(_allow));
+  });
+
+  // The tray's "Rewrite clipboard" runs while another app has focus, and
+  // Flutter's clipboard on Wayland then reads nothing.
+  test("on Linux the clipboard comes from the runner, which needs no focus", () async {
+    _runner((call) => null, nativeClipboard: "read without focus");
+
+    final captured = await bridge.captureClipboard();
+    expect(captured.text, "read without focus");
+  }, testOn: "linux");
+
+  test("where the runner cannot read the clipboard, Flutter's is used", () async {
+    _runner((call) => null);
+
+    expect((await bridge.captureClipboard()).text, "from the clipboard");
   });
 
   test("nothing selected copies without a reason", () async {
