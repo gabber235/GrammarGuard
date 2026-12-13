@@ -536,18 +536,59 @@ void main() {
     test("gives no two commands the same key", () {
       final seen = <String, AppCommand>{};
       for (final command in AppCommand.values) {
-        for (final activator in command.activators.cast<SingleActivator>()) {
-          final name = [
-            activator.trigger.keyId,
-            activator.shift,
-            activator.meta,
-            activator.control,
-            activator.alt,
-          ].join();
+        for (final activator in command.activators) {
+          final name = switch (activator) {
+            SingleActivator() => [
+              activator.trigger.keyId,
+              activator.shift,
+              activator.meta,
+              activator.control,
+              activator.alt,
+            ].join(),
+            CharacterActivator() => [activator.character, activator.meta, activator.control, activator.alt].join(),
+            _ => fail("${command.name}: an activator this test cannot name"),
+          };
           expect(seen[name], isNull, reason: "${command.name} and ${seen[name]?.name}");
           seen[name] = command;
         }
       }
+    });
+
+    // Linux names Shift+/ by what it types, so ? arrives as `question`, not
+    // `slash`; layouts that put ? on another key do the same. flutter_test
+    // cannot simulate that event, so the table takes it directly.
+    group("? as Linux sends it", () {
+      const question = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.slash,
+        logicalKey: LogicalKeyboardKey.question,
+        character: "?",
+        timeStamp: Duration.zero,
+      );
+
+      AppCommand? commandFor(List<LogicalKeyboardKey> held) {
+        final keyboard = HardwareKeyboard();
+        for (final key in held) {
+          keyboard.handleKeyEvent(
+            KeyDownEvent(
+              physicalKey: switch (key) {
+                LogicalKeyboardKey.controlLeft => PhysicalKeyboardKey.controlLeft,
+                _ => PhysicalKeyboardKey.shiftLeft,
+              },
+              logicalKey: key,
+              timeStamp: Duration.zero,
+            ),
+          );
+        }
+        return AppCommand.values.where((c) => c.activators.any((a) => a.accepts(question, keyboard))).firstOrNull;
+      }
+
+      test("? shows all keys", () {
+        expect(commandFor([LogicalKeyboardKey.shiftLeft]), AppCommand.allKeys);
+      });
+
+      test("Ctrl+? asks the assistant", () {
+        expect(commandFor([LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft]), AppCommand.ask);
+      });
     });
 
     test("says what is drawn: every command with a key draws it, and the reverse", () {
