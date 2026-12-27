@@ -10,4 +10,7 @@ runs:
 
     - name: Install devenv
       shell: bash
-      run: nix profile add nixpkgs#devenv
+      # Use the workflow checkout's lock even when rebuilding an older tag.
+      run: |
+        rev=$(jq -er '.nodes.nixpkgs.locked.rev' "$GITHUB_ACTION_PATH/../../../devenv.lock")
+        nix profile add "github:NixOS/nixpkgs/$rev#devenv"
